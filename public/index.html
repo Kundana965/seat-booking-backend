@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SeatLock — Limited-Capacity Event Booking</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    .container { max-width: 1050px; margin: 1.5rem auto; padding: 0 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 1rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    h2, h3 { margin-top: 0; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
+    input {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      margin-bottom: 0.85rem;
+    }
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 0.55rem 0.95rem;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+    button.success { background: var(--success); color: #052e16; }
+    button.danger { background: var(--danger); }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .badge-ACTIVE { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .badge-CONFIRMED { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .badge-CANCELLED, .badge-EXPIRED { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .stats {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin: 0.75rem 0;
+      font-size: 0.85rem;
+    }
+    .stat-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      padding: 0.4rem 0.65rem;
+      border-radius: 6px;
+    }
+    .row-inline { display: flex; gap: 0.5rem; align-items: center; }
+    .row-inline input { margin-bottom: 0; width: 90px; }
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      background: #1e293b;
+      border-left: 4px solid var(--primary);
+      padding: 0.85rem 1.1rem;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      max-width: 380px;
+      z-index: 100;
+    }
+    .toast.error { border-left-color: var(--danger); }
+    .toast.ok { border-left-color: var(--success); }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SeatLock Booking Engine</h1>
+    <div id="userBar" class="hidden row-inline">
+      <span id="userLabel" class="muted"></span>
+      <button class="secondary" onclick="refreshAll()">Refresh</button>
+      <button class="danger" onclick="logout()">Log out</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Auth Section -->
+    <div id="authSection" class="grid">
+      <div class="card">
+        <h2>Log In</h2>
+        <form onsubmit="handleLogin(event)">
+          <label>Email</label>
+          <input type="email" id="loginEmail" required placeholder="you@example.com" />
+          <label>Password</label>
+          <input type="password" id="loginPassword" required placeholder="••••••" />
+          <button type="submit">Log In</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Create Account</h2>
+        <form onsubmit="handleSignup(event)">
+          <label>Name</label>
+          <input type="text" id="signupName" required placeholder="Alex Kumar" />
+          <label>Email</label>
+          <input type="email" id="signupEmail" required placeholder="alex@example.com" />
+          <label>Password (min 6 chars)</label>
+          <input type="password" id="signupPassword" required minlength="6" placeholder="••••••" />
+          <button type="submit">Sign Up</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Main App Section -->
+    <div id="appSection" class="hidden">
+      <div class="card">
+        <h2>Create Event</h2>
+        <form onsubmit="handleCreateEvent(event)" class="grid" style="align-items: end;">
+          <div>
+            <label>Event Name</label>
+            <input type="text" id="eventName" required placeholder="Midnight Express Bus / Indie Concert" style="margin-bottom:0;" />
+          </div>
+          <div>
+            <label>Fixed Capacity (Seats)</label>
+            <input type="number" id="eventCapacity" required min="1" max="100000" value="10" style="margin-bottom:0;" />
+          </div>
+          <div>
+            <button type="submit">Publish Event</button>
+          </div>
+        </form>
+      </div>
+
+      <h2>Live Events</h2>
+      <div id="eventsList" class="grid"></div>
+
+      <hr style="border-color: var(--border); margin: 2rem 0;" />
+
+      <h2>My Holds & Bookings</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>My Holds</h3>
+          <div id="myHoldsList"></div>
+        </div>
+        <div class="card">
+          <h3>My Confirmed Bookings</h3>
+          <div id="myBookingsList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    let token = localStorage.getItem('token') || '';
+    let currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+    const holdIdempotencyKeys = JSON.parse(localStorage.getItem('holdIdempotencyKeys') || '{}');
+    let cachedHolds = [];
+
+    function showToast(msg, type = 'ok') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `toast ${type}`;
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+
+    async function api(path, options = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(path, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+      return data;
+    }
+
+    function setSession(newToken, user) {
+      token = newToken;
+      currentUser = user;
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(user));
+      renderAuthState();
+    }
+
+    function logout() {
+      token = '';
+      currentUser = null;
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      renderAuthState();
+    }
+
+    function renderAuthState() {
+      const loggedIn = Boolean(token && currentUser);
+      document.getElementById('authSection').classList.toggle('hidden', loggedIn);
+      document.getElementById('appSection').classList.toggle('hidden', !loggedIn);
+      document.getElementById('userBar').classList.toggle('hidden', !loggedIn);
+      if (loggedIn) {
+        document.getElementById('userLabel').textContent = `Signed in as ${currentUser.name} (${currentUser.email})`;
+        refreshAll();
+      }
+    }
+
+    async function handleSignup(e) {
+      e.preventDefault();
+      try {
+        const data = await api('/api/auth/signup', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('signupName').value,
+            email: document.getElementById('signupEmail').value,
+            password: document.getElementById('signupPassword').value
+          })
+        });
+        setSession(data.token, data.user);
+        showToast('Account created!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      try {
+        const data = await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: document.getElementById('loginEmail').value,
+            password: document.getElementById('loginPassword').value
+          })
+        });
+        setSession(data.token, data.user);
+        showToast('Welcome back!');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function handleCreateEvent(e) {
+      e.preventDefault();
+      try {
+        await api('/api/events', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('eventName').value,
+            capacity: Number(document.getElementById('eventCapacity').value)
+          })
+        });
+        document.getElementById('eventName').value = '';
+        showToast('Event created!');
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function placeHold(eventId) {
+      const input = document.getElementById(`seats-${eventId}`);
+      const seats = Number(input.value);
+      try {
+        const data = await api(`/api/events/${eventId}/holds`, {
+          method: 'POST',
+          body: JSON.stringify({ seats })
+        });
+        // Assign a stable idempotency key for this hold so retries reuse the same key
+        holdIdempotencyKeys[data.hold.id] = crypto.randomUUID();
+        localStorage.setItem('holdIdempotencyKeys', JSON.stringify(holdIdempotencyKeys));
+        showToast(`Held ${seats} seat(s)! Confirm before TTL expires.`);
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function confirmHold(holdId) {
+      if (!holdIdempotencyKeys[holdId]) {
+        holdIdempotencyKeys[holdId] = crypto.randomUUID();
+        localStorage.setItem('holdIdempotencyKeys', JSON.stringify(holdIdempotencyKeys));
+      }
+      const key = holdIdempotencyKeys[holdId];
+      try {
+        const data = await api(`/api/holds/${holdId}/confirm`, {
+          method: 'POST',
+          headers: { 'Idempotency-Key': key }
+        });
+        showToast(
+          data.idempotent_replay
+            ? `Idempotent replay: returned existing booking ${data.booking.id.slice(0, 8)}`
+            : `Booking confirmed! ID: ${data.booking.id.slice(0, 8)}`
+        );
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function cancelHold(holdId) {
+      try {
+        await api(`/api/holds/${holdId}/cancel`, { method: 'POST' });
+        showToast('Hold cancelled and seats released.');
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function cancelBooking(bookingId) {
+      try {
+        await api(`/api/bookings/${bookingId}/cancel`, { method: 'POST' });
+        showToast('Booking cancelled and seats returned to inventory.');
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    async function loadEvents() {
+      const { events } = await api('/api/events');
+      const container = document.getElementById('eventsList');
+      if (events.length === 0) {
+        container.innerHTML = '<p class="muted">No events yet. Create the first one above!</p>';
+        return;
+      }
+      container.innerHTML = events.map((ev) => `
+        <div class="card">
+          <h3>${escapeHtml(ev.name)}</h3>
+          <div class="muted">Organiser: ${escapeHtml(ev.organizer_name)}</div>
+          <div class="stats">
+            <div class="stat-box">Available: <strong>${ev.available_seats}</strong></div>
+            <div class="stat-box">Active Holds: <strong>${ev.active_holds}</strong></div>
+            <div class="stat-box">Confirmed: <strong>${ev.confirmed_bookings}</strong></div>
+            <div class="stat-box">Capacity: <strong>${ev.capacity}</strong></div>
+          </div>
+          <div class="row-inline">
+            <input type="number" id="seats-${ev.id}" min="1" max="${ev.capacity}" value="1" />
+            <button onclick="placeHold('${ev.id}')" ${ev.available_seats === 0 ? 'disabled' : ''}>
+              ${ev.available_seats === 0 ? 'Sold Out' : 'Hold Seats'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function loadMyBookings() {
+      const { holds, bookings } = await api('/api/my-bookings');
+      cachedHolds = holds;
+      renderHolds();
+
+      const bookingsEl = document.getElementById('myBookingsList');
+      if (bookings.length === 0) {
+        bookingsEl.innerHTML = '<p class="muted">No bookings yet.</p>';
+        return;
+      }
+      bookingsEl.innerHTML = bookings.map((b) => `
+        <div style="border-bottom:1px solid var(--border); padding:0.75rem 0;">
+          <div class="row-inline" style="justify-content:space-between;">
+            <strong>${escapeHtml(b.event_name)} (${b.seats} seat${b.seats > 1 ? 's' : ''})</strong>
+            <span class="badge badge-${b.status}">${b.status}</span>
+          </div>
+          <div class="muted">Booking ID: ${b.id.slice(0, 8)} • Key: ${b.idempotency_key.slice(0, 8)}</div>
+          ${b.status === 'CONFIRMED' ? `
+            <div style="margin-top:0.5rem;">
+              <button class="danger" onclick="cancelBooking('${b.id}')">Cancel Booking</button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderHolds() {
+      const holdsEl = document.getElementById('myHoldsList');
+      if (cachedHolds.length === 0) {
+        holdsEl.innerHTML = '<p class="muted">No holds yet.</p>';
+        return;
+      }
+      const now = Date.now();
+      holdsEl.innerHTML = cachedHolds.map((h) => {
+        const remainingSec = Math.max(0, Math.ceil((new Date(h.expires_at).getTime() - now) / 1000));
+        const isActive = h.status === 'ACTIVE' && remainingSec > 0;
+        return `
+          <div style="border-bottom:1px solid var(--border); padding:0.75rem 0;">
+            <div class="row-inline" style="justify-content:space-between;">
+              <strong>${escapeHtml(h.event_name)} (${h.seats} seat${h.seats > 1 ? 's' : ''})</strong>
+              <span class="badge badge-${isActive ? 'ACTIVE' : (h.status === 'ACTIVE' ? 'EXPIRED' : h.status)}">
+                ${isActive ? `ACTIVE • ${remainingSec}s left` : (h.status === 'ACTIVE' ? 'EXPIRED' : h.status)}
+              </span>
+            </div>
+            <div class="muted">Hold ID: ${h.id.slice(0, 8)}</div>
+            ${isActive ? `
+              <div class="row-inline" style="margin-top:0.5rem;">
+                <button class="success" onclick="confirmHold('${h.id}')">Confirm</button>
+                <button class="secondary" onclick="cancelHold('${h.id}')">Cancel Hold</button>
+              </div>
+            ` : ''}
+            ${h.status === 'CONFIRMED' ? `
+              <div class="row-inline" style="margin-top:0.5rem;">
+                <button class="secondary" onclick="confirmHold('${h.id}')">Retry Confirm (Same Key)</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function refreshAll() {
+      if (!token) return;
+      try {
+        await Promise.all([loadEvents(), loadMyBookings()]);
+      } catch (err) {
+        if (err.message.includes('token') || err.message.includes('Authentication')) logout();
+      }
+    }
+
+    // Tick countdown every second and trigger automatic refresh when an active hold hits 0s
+    setInterval(() => {
+      if (!token || cachedHolds.length === 0) return;
+      const hadActive = cachedHolds.some((h) => h.status === 'ACTIVE');
+      renderHolds();
+      const stillHasActive = cachedHolds.some(
+        (h) => h.status === 'ACTIVE' && new Date(h.expires_at).getTime() > Date.now()
+      );
+      if (hadActive && !stillHasActive) {
+        refreshAll();
+      }
+    }, 1000);
+
+    renderAuthState();
+  </script>
+</body>
+</html>

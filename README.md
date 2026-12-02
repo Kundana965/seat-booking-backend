@@ -3,8 +3,8 @@
 A concurrency-safe event reservation backend and web interface built with Node.js, Express, and PostgreSQL. Designed to guarantee zero overselling under heavy concurrent load, automatic hold expiration, idempotent booking confirmations, strict server-side ownership enforcement, and exact seat reconciliation.
 
 ## Live Deployment & Repository
-- **Live App URL:** `<PASTE_YOUR_RENDER_OR_RAILWAY_PUBLIC_URL_HERE>`
-- **GitHub Repository:** `https://github.com/Kundana965/seat-booking-backend`
+- **Live App URL:** https://seat-booking-backend-p0bk.onrender.com
+- **GitHub Repository:** https://github.com/Kundana965/seat-booking-backend
 
 ## Architecture & Core Guarantees (G1–G5)
 
